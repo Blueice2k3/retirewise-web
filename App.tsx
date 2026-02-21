@@ -924,7 +924,7 @@ const App: React.FC = () => {
                                                     <td
                                                         className={`px-4 py-3 text-right font-bold bg-slate-100/50 dark:bg-slate-800/30 relative cursor-help ${savings > 1 ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-300 dark:text-slate-700'}`}
                                                     >
-                                                        {savings > 1 ? currency.format(savings) : 'â€”'}
+                                                        {savings > 1 ? currency.format(savings) : '—'}
                                                     </td>
                                                     <td className="px-4 py-3 text-right font-bold text-slate-900 dark:text-white">{currency.format(row.portfolioEnd)}</td>
                                                 </tr>

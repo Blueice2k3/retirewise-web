@@ -35,11 +35,11 @@ export const PortfolioChart: React.FC<ChartsProps> = ({ data, scenarioData, isDa
 
   return (
     <div className="h-96 w-full bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 transition-colors duration-200">
-      <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4">
+      <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">
         {scenarioData ? "Projected Balances (Base vs Scenario)" : "Projected Balances"}
       </h3>
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={displayData} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
+      <ResponsiveContainer width="100%" height="85%">
+        <AreaChart data={displayData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id="colorPreTax" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor="#6366f1" stopOpacity={0.8}/>
@@ -77,7 +77,7 @@ export const PortfolioChart: React.FC<ChartsProps> = ({ data, scenarioData, isDa
           />
           <Legend 
             iconType="circle" 
-            wrapperStyle={{ fontSize: '12px', paddingTop: '20px', color: textColor }}
+            wrapperStyle={{ fontSize: '12px', color: textColor }}
           />
           <Area type="monotone" dataKey="balancePreTax" stackId="1" stroke="#6366f1" fill="url(#colorPreTax)" name="Pre-Tax (Base)" />
           <Area type="monotone" dataKey="balanceBrokerage" stackId="1" stroke="#3b82f6" fill="url(#colorBrokerage)" name="Brokerage (Base)" />
@@ -119,11 +119,11 @@ export const CashFlowChart: React.FC<ChartsProps> = ({ data, scenarioData, isDar
 
     return (
       <div className="h-96 w-full bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 transition-colors duration-200">
-        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4">
+        <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200 mb-2">
             {scenarioData ? "Cash Flow Sources vs Expenses (Base vs Scenario)" : "Cash Flow Sources vs Expenses"}
         </h3>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={cfData} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
+        <ResponsiveContainer width="100%" height="85%">
+          <BarChart data={cfData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
             <XAxis dataKey="age" stroke={textColor} fontSize={12} tickLine={false} axisLine={false} />
             <YAxis stroke={textColor} fontSize={12} tickFormatter={formatCurrency} tickLine={false} axisLine={false} />
@@ -140,7 +140,7 @@ export const CashFlowChart: React.FC<ChartsProps> = ({ data, scenarioData, isDar
             />
             <Legend 
                 iconType="circle" 
-                wrapperStyle={{ fontSize: '11px', paddingTop: '20px', color: textColor }} 
+                wrapperStyle={{ fontSize: '11px', color: textColor }} 
             />
             
             {/* Guaranteed Income Stack */}
