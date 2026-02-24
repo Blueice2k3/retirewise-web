@@ -684,16 +684,29 @@ const App: React.FC = () => {
                                                 <InputGroup isPercentage label="SS COLA" suffix="%" step="0.001" {...commonInputProps('ssInflation')} />
                                                 <InputGroup isPercentage label="Salary Growth" suffix="%" step="0.001" {...commonInputProps('salaryGrowth')} />
                                             </div>
-                                            <div className={responsiveGridClass}>
-                                                <InputGroup isPercentage label="Stocks Mean" suffix="%" step="0.001" {...commonInputProps('stockReturnMean')} />
-                                                <InputGroup isPercentage label="Stocks StdDev" suffix="%" step="0.001" {...commonInputProps('stockReturnStdDev')} />
+                                            <div className="pt-2 mt-2 border-t border-slate-100 dark:border-slate-800">
+                                                <h5 className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Pre-Retirement Returns</h5>
+                                                <div className={responsiveGridClass}>
+                                                    <InputGroup isPercentage label="Stocks Mean" suffix="%" step="0.001" {...commonInputProps('stockReturnMeanPreRetirement')} />
+                                                    <InputGroup isPercentage label="Bonds Mean" suffix="%" step="0.001" {...commonInputProps('bondReturnMeanPreRetirement')} />
+                                                </div>
                                             </div>
-                                            <div className={responsiveGridClass}>
-                                                <InputGroup isPercentage label="Bonds Mean" suffix="%" step="0.001" {...commonInputProps('bondReturnMean')} />
-                                                <InputGroup isPercentage label="Bonds StdDev" suffix="%" step="0.001" {...commonInputProps('bondReturnStdDev')} />
+                                            <div className="pt-2 mt-2 border-t border-slate-100 dark:border-slate-800">
+                                                <h5 className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">In-Retirement Returns</h5>
+                                                <div className={responsiveGridClass}>
+                                                    <InputGroup isPercentage label="Stocks Mean" suffix="%" step="0.001" {...commonInputProps('stockReturnMeanInRetirement')} />
+                                                    <InputGroup isPercentage label="Bonds Mean" suffix="%" step="0.001" {...commonInputProps('bondReturnMeanInRetirement')} />
+                                                </div>
                                             </div>
-                                            <div className={responsiveGridClass}>
-                                                <InputGroup isPercentage label="Cash Return" suffix="%" step="0.001" {...commonInputProps('cashReturn')} />
+                                            <div className="pt-2 mt-2 border-t border-slate-100 dark:border-slate-800">
+                                                <h5 className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase mb-2">Volatility & Cash</h5>
+                                                <div className={responsiveGridClass}>
+                                                    <InputGroup isPercentage label="Stocks StdDev" suffix="%" step="0.001" {...commonInputProps('stockReturnStdDev')} />
+                                                    <InputGroup isPercentage label="Bonds StdDev" suffix="%" step="0.001" {...commonInputProps('bondReturnStdDev')} />
+                                                </div>
+                                                <div className={responsiveGridClass + " mt-4"}>
+                                                    <InputGroup isPercentage label="Cash Return" suffix="%" step="0.001" {...commonInputProps('cashReturn')} />
+                                                </div>
                                             </div>
                                         </div>
                                         <div className="space-y-5 md:border-l md:border-slate-100 md:dark:border-slate-800 md:pl-8">

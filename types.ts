@@ -42,14 +42,14 @@ export interface UserInputs {
   currentAge: number;
   retirementAge: number;
   lifeExpectancy: number; // Used if mortality disabled
-  
+
   // Personal - Spouse
   spouseCurrentAge: number;
   spouseRetirementAge: number;
   spouseLifeExpectancy: number;
 
   filingStatus: FilingStatus;
-  
+
   // Assets (Current)
   cash: number;
   brokerage: number; // NQ
@@ -57,19 +57,19 @@ export interface UserInputs {
   preTaxSpouse: number; // Spouse 401k/IRA
   roth: number;
   cashReserveYears: number;
-  
+
   // Savings (Annual)
   savingPreTax: number;
   savingMatch: number; // Employer Match (Primary)
   savingRoth: number;
   savingTaxable: number;
-  
+
   // Savings (Spouse Annual)
   savingPreTaxSpouse: number;
   savingMatchSpouse: number; // Employer Match (Spouse)
   savingRothSpouse: number;
   savingTaxableSpouse: number;
-  
+
   // Income - Primary
   salary: number;
   socialSecurity: number;
@@ -87,14 +87,14 @@ export interface UserInputs {
   spousePensionStartAge: number;
   spousePensionEndAge: number; // 0 for lifetime
   spousePensionInflation: number; // COLA
-  
+
   // Expenses
   annualExpenses: number;
   healthcareCosts: number; // Primary
   healthcareStartAge: number; // Primary
   spouseHealthcareCosts: number; // Spouse
   spouseHealthcareStartAge: number; // Spouse
-  
+
   // Healthcare Inflation Specifics
   hcInflationPreRetirement: number;
   hcInflationPreMedicare: number; // Retired but < 65
@@ -104,17 +104,19 @@ export interface UserInputs {
   inflation: number;
   ssInflation: number; // COLA
   salaryGrowth: number;
-  
+
   // Investment Returns (Now specific to Equities vs Bonds for Glide Path)
-  stockReturnMean: number;
+  stockReturnMeanPreRetirement: number;
+  stockReturnMeanInRetirement: number;
   stockReturnStdDev: number;
-  bondReturnMean: number;
+  bondReturnMeanPreRetirement: number;
+  bondReturnMeanInRetirement: number;
   bondReturnStdDev: number;
   cashReturn: number; // New user input
-  
+
   // Strategy
   spendingStrategy: SpendingStrategy;
-  
+
   // Advanced Strategies
   assetStrategy: AssetStrategy;
   initialEquityPercent: number; // 0-1
@@ -148,7 +150,7 @@ export interface YearlyResult {
   portfolioEnd: number;
   marketReturn: number;
   equityAllocation: number;
-  
+
   // Incomes (Aggregated)
   salary: number;
   socialSecurity: number;
@@ -157,21 +159,21 @@ export interface YearlyResult {
   rmd: number;
   rothConversion: number;
   totalIncome: number; // New: Salary + SS + Pension + Other (Gross)
-  
+
   // Expenses
   expenses: number;
   extraExpenses: number; // From events
   taxes: number;
   healthcare: number;
   irmaa: number;
-  
+
   // Withdrawals
   withdrawalCash: number;
   withdrawalBrokerage: number;
   withdrawalPreTax: number; // Total pre-tax (includes RMD)
   withdrawalPreTaxExtra: number; // Additional beyond RMD
   withdrawalRoth: number;
-  
+
   // Savings
   totalSavings: number; // PreTax + Roth + Taxable + Matches + Surplus Reinvested
   totalPlannedSavings: number; // PreTax + Roth + Taxable inputs ONLY (No Match)
@@ -181,7 +183,7 @@ export interface YearlyResult {
   balanceBrokerage: number;
   balancePreTax: number;
   balanceRoth: number;
-  
+
   // Meta
   isRetired: boolean;
   guardrailAction?: string;

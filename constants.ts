@@ -80,6 +80,19 @@ export const IRMAA_BRACKETS_MARRIED = [
 export const HISTORICAL_INFLATION_MEAN = 0.03;
 export const HISTORICAL_INFLATION_STD_DEV = 0.04;
 
+// Engine Calibration Constants
+export const EQUITY_ARITHMETIC_MEAN = 0.0858;
+export const EQUITY_STD_DEV = 0.1651;
+export const BOND_ARITHMETIC_MEAN = 0.0453;
+export const BOND_STD_DEV = 0.0539;
+export const EQUITY_BOND_CORRELATION = 0.08;
+export const MEAN_REVERSION_SPEED = 0.20;
+
+export const NQ_DIVIDEND_YIELD_PRE_RET = 0.018;
+export const NQ_DIVIDEND_YIELD_IN_RET = 0.022;
+export const NQ_INTEREST_YIELD = 0.0415;
+export const NQ_REALIZED_CAPGAIN_RATE = 0.015;
+
 export const DEFAULT_INPUTS: UserInputs = {
   // Primary
   currentAge: 55,
@@ -148,10 +161,12 @@ export const DEFAULT_INPUTS: UserInputs = {
   ssInflation: 0.025, // COLA default 2.5%
   salaryGrowth: 0.02,
 
-  stockReturnMean: 0.08,
-  stockReturnStdDev: 0.15,
-  bondReturnMean: 0.04,
-  bondReturnStdDev: 0.05,
+  stockReturnMeanPreRetirement: 0.0858,
+  stockReturnMeanInRetirement: 0.0750,
+  stockReturnStdDev: 0.1651,
+  bondReturnMeanPreRetirement: 0.0453,
+  bondReturnMeanInRetirement: 0.0453,
+  bondReturnStdDev: 0.0539,
   cashReturn: 0.04,
 
   spendingStrategy: SpendingStrategy.InflationAdjusted,

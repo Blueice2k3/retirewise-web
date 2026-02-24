@@ -22,7 +22,17 @@ import {
   LTCG_15_LIMIT_SINGLE,
   LTCG_15_LIMIT_MARRIED,
   HISTORICAL_INFLATION_MEAN,
-  HISTORICAL_INFLATION_STD_DEV
+  HISTORICAL_INFLATION_STD_DEV,
+  EQUITY_ARITHMETIC_MEAN,
+  EQUITY_STD_DEV,
+  BOND_ARITHMETIC_MEAN,
+  BOND_STD_DEV,
+  EQUITY_BOND_CORRELATION,
+  MEAN_REVERSION_SPEED,
+  NQ_DIVIDEND_YIELD_PRE_RET,
+  NQ_DIVIDEND_YIELD_IN_RET,
+  NQ_INTEREST_YIELD,
+  NQ_REALIZED_CAPGAIN_RATE
 } from '../constants';
 
 // --- UTILS ---
@@ -41,6 +51,12 @@ function randomNormal(mean: number, stdDev: number, rng: () => number): number {
   const v = rng();
   const z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
   return z * stdDev + mean;
+}
+
+function lognormalReturn(arithmeticMean: number, stdDev: number, z: number): number {
+  const sigmaLog = Math.sqrt(Math.log(1 + Math.pow(stdDev / (1 + arithmeticMean), 2)));
+  const muLog = Math.log(1 + arithmeticMean) - 0.5 * sigmaLog * sigmaLog;
+  return Math.exp(muLog + sigmaLog * z) - 1;
 }
 
 function getBracketCeiling(rate: number, brackets: TaxBracket[]): number {
@@ -192,11 +208,14 @@ function runSingleSimulation(
   let lastRealSpending = inputs.annualExpenses;
 
   // IRMAA History
-  const STOCK_DIV_YIELD = 0.02;
-  const BOND_INTEREST_YIELD = inputs.bondReturnMean;
+  const INIT_STOCK_DIV_YIELD = NQ_DIVIDEND_YIELD_PRE_RET;
+  const INIT_BOND_INTEREST_YIELD = NQ_INTEREST_YIELD;
   const initEquityAlloc = inputs.initialEquityPercent;
-  const initBlendedYield = (initEquityAlloc * STOCK_DIV_YIELD) + ((1 - initEquityAlloc) * BOND_INTEREST_YIELD);
+  const initBlendedYield = (initEquityAlloc * INIT_STOCK_DIV_YIELD) + ((1 - initEquityAlloc) * INIT_BOND_INTEREST_YIELD);
   const initialInvIncome = inputs.brokerage * initBlendedYield;
+
+  let prevEquityReturn = EQUITY_ARITHMETIC_MEAN;
+  let prevBondReturn = BOND_ARITHMETIC_MEAN;
 
   const initialMagi = inputs.salary + (hasSpouse ? inputs.spouseSalary : 0) + initialInvIncome;
   let magiHistory: number[] = [];
@@ -226,9 +245,30 @@ function runSingleSimulation(
       }
     }
 
-    let mktReturn = useRandomReturns
-      ? (equityAlloc * randomNormal(inputs.stockReturnMean, inputs.stockReturnStdDev, rng)) + ((1 - equityAlloc) * randomNormal(inputs.bondReturnMean, inputs.bondReturnStdDev, rng))
-      : (equityAlloc * inputs.stockReturnMean) + ((1 - equityAlloc) * inputs.bondReturnMean);
+    const equityMean = householdRetired ? inputs.stockReturnMeanInRetirement : inputs.stockReturnMeanPreRetirement;
+    const bondMean = householdRetired ? inputs.bondReturnMeanInRetirement : inputs.bondReturnMeanPreRetirement;
+
+    let mktReturn = 0;
+    if (useRandomReturns) {
+      const z1 = randomNormal(0, 1, rng);
+      const z2 = randomNormal(0, 1, rng);
+      const rho = EQUITY_BOND_CORRELATION;
+      const zEquity = z1;
+      const zBond = rho * z1 + Math.sqrt(1 - rho * rho) * z2;
+
+      const adjustedEquityMu = equityMean + MEAN_REVERSION_SPEED * (equityMean - prevEquityReturn);
+      const adjustedBondMu = bondMean + MEAN_REVERSION_SPEED * (bondMean - prevBondReturn);
+
+      const equityReturn = lognormalReturn(adjustedEquityMu, inputs.stockReturnStdDev, zEquity);
+      const bondReturn = lognormalReturn(adjustedBondMu, inputs.bondReturnStdDev, zBond);
+
+      prevEquityReturn = equityReturn;
+      prevBondReturn = bondReturn;
+
+      mktReturn = (equityAlloc * equityReturn) + ((1 - equityAlloc) * bondReturn);
+    } else {
+      mktReturn = (equityAlloc * equityMean) + ((1 - equityAlloc) * bondMean);
+    }
 
     // Inflation: sample from historical distribution in MC trials, fixed in base case
     if (yr > 0) {
@@ -312,14 +352,16 @@ function runSingleSimulation(
     bCash *= (1 + inputs.cashReturn);
 
     // Brokerage: Split into Qualified Dividends (Stocks) vs Ordinary Interest (Bonds)
-    const STOCK_DIV_YIELD = 0.02;
-    const BOND_INTEREST_YIELD = inputs.bondReturnMean;
+    const STOCK_DIV_YIELD = householdRetired ? NQ_DIVIDEND_YIELD_IN_RET : NQ_DIVIDEND_YIELD_PRE_RET;
+    const BOND_INTEREST_YIELD = NQ_INTEREST_YIELD;
 
     const qualYield = equityAlloc * STOCK_DIV_YIELD;
     const ordYield = (1 - equityAlloc) * BOND_INTEREST_YIELD;
 
-    // Price Return is the remainder of the total market return after yield
-    const priceReturn = mktReturn - (qualYield + ordYield);
+    const annualRealizedCapGains = bBrokerage * equityAlloc * NQ_REALIZED_CAPGAIN_RATE;
+
+    // Price Return is the remainder of the total market return after yield and realized gains
+    const priceReturn = mktReturn - (qualYield + ordYield + (equityAlloc * NQ_REALIZED_CAPGAIN_RATE));
 
     // Calculate Income components on beginning balance
     const qualDivIncome = bBrokerage * qualYield;
@@ -331,7 +373,7 @@ function runSingleSimulation(
     // Reinvest Income
     const totalInvIncome = qualDivIncome + ordInterestIncome;
     bBrokerage += totalInvIncome;
-    brokerageBasis += totalInvIncome;
+    brokerageBasis += totalInvIncome + annualRealizedCapGains;
 
     // Retirement Accounts (Total Return)
     bPreTax *= (1 + mktReturn);
@@ -493,6 +535,19 @@ function runSingleSimulation(
 
     const reserveTarget = (inputs.annualExpenses * inputs.cashReserveYears) * inflationFactor;
 
+    if (bBrokerage > wBrokerage) {
+      let nqOrdTaxFraction = adjustedTaxBrackets[0]?.rate || 0.10;
+      for (const b of adjustedTaxBrackets) {
+        if (baseOrdIncome > b.floor) nqOrdTaxFraction = b.rate;
+      }
+      let nqCapGainsTaxFraction = 0;
+      if (baseOrdIncome > ltcg15Limit) nqCapGainsTaxFraction = 0.20;
+      else if (baseOrdIncome > ltcg0Limit) nqCapGainsTaxFraction = 0.15;
+
+      const nqTaxPreCommit = ordInterestIncome * nqOrdTaxFraction + qualDivIncome * nqCapGainsTaxFraction;
+      wBrokerage += Math.min(nqTaxPreCommit, bBrokerage - wBrokerage);
+    }
+
     let iterations = 0;
     let finalTax = 0;
     let currLtcg = 0;
@@ -501,7 +556,7 @@ function runSingleSimulation(
       // Derive Ltcg (Withdrawals + Qualified Dividends)
       const currentBasisRatio = bBrokerage > 0 ? brokerageBasis / bBrokerage : 1;
       const ltcgFromWithdrawal = wBrokerage * (1 - currentBasisRatio);
-      currLtcg = ltcgFromWithdrawal + qualDivIncome;
+      currLtcg = ltcgFromWithdrawal + qualDivIncome + annualRealizedCapGains;
 
       const currentTaxableIncome = baseOrdIncome + wPreTax;
 
@@ -558,7 +613,7 @@ function runSingleSimulation(
         }
 
         // 3. PreTax (Above RMD)
-        if (remaining > 0.5) {
+        if (remaining > 0.5 && (bBrokerage - wBrokerage) < 1.0) {
           const availPre = (bPreTax + bPreTaxSpouse) - wPreTax;
           if (availPre > 0) {
             // Heuristic: assume ~24% marginal tax
