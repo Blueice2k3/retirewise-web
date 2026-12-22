@@ -24,7 +24,8 @@ import {
     Download,
     Upload,
     ChevronRight as ChevronRightIcon,
-    AlertTriangle
+    AlertTriangle,
+    Trash2
 } from 'lucide-react';
 import { UserInputs, SimulationSummary, SpendingStrategy, FilingStatus, AssetStrategy, CashFlowEvent, TaxBracket, RothConversionStrategy } from './types';
 import { DEFAULT_INPUTS, DEFAULT_TAX_BRACKETS_SINGLE, DEFAULT_TAX_BRACKETS_MARRIED, DEFAULT_STD_DEDUCTION_SINGLE, DEFAULT_STD_DEDUCTION_MARRIED, TAX_BASE_YEAR, TAX_BASE_YEAR_SOURCE } from './constants';
@@ -158,14 +159,13 @@ const TaxBracketRow: React.FC<{
     );
 };
 
-const STORAGE_KEY = 'retirewise_inputs'; // Define STORAGE_KEY here
+const STORAGE_KEY = 'retirewise_inputs';
+const DARK_MODE_KEY = 'retirewise_darkmode';
 
 const App: React.FC = () => {
-    console.log('App: Rendering');
     const [inputs, setInputs] = useState<UserInputs>(() => {
         try {
             const saved = localStorage.getItem(STORAGE_KEY);
-            console.log('App: localStorage saved:', saved);
             if (saved) {
                 const parsed = JSON.parse(saved);
                 // Safely merge saved inputs with potentially new keys from defaults
@@ -176,7 +176,7 @@ const App: React.FC = () => {
     });
 
     const [isDarkMode, setIsDarkMode] = useState(() => {
-        const saved = localStorage.getItem('retirewise_darkmode');
+        const saved = localStorage.getItem(DARK_MODE_KEY);
         if (saved !== null) return JSON.parse(saved);
         return window.matchMedia('(prefers-color-scheme: dark)').matches;
     });
@@ -191,15 +191,43 @@ const App: React.FC = () => {
     const [validationError, setValidationError] = useState<string | null>(null);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
+    // After "Clear my data", nothing is written back until the visitor changes something
+    const clearedInputsRef = useRef<UserInputs | null>(null);
 
     useEffect(() => {
-        localStorage.setItem('retirewise_darkmode', JSON.stringify(isDarkMode));
         if (isDarkMode) document.documentElement.classList.add('dark');
         else document.documentElement.classList.remove('dark');
     }, [isDarkMode]);
 
+    const toggleDarkMode = () => {
+        const next = !isDarkMode;
+        setIsDarkMode(next);
+        localStorage.setItem(DARK_MODE_KEY, JSON.stringify(next));
+    };
+
     useEffect(() => { if (!isCompareMode) setScenarioInputs(inputs); }, [inputs, isCompareMode]);
-    useEffect(() => { localStorage.setItem('retirewise_inputs', JSON.stringify(inputs)); }, [inputs]);
+    useEffect(() => {
+        if (inputs === clearedInputsRef.current) return;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(inputs));
+    }, [inputs]);
+
+    // Erases everything this page keeps in the visitor's browser and starts over
+    const handleClearData = () => {
+        const ok = window.confirm("Erase the plan and settings saved in this browser and start over with the sample inputs? This can't be undone.");
+        if (!ok) return;
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(DARK_MODE_KEY);
+        const fresh = { ...DEFAULT_INPUTS, events: [] };
+        clearedInputsRef.current = fresh;
+        setInputs(fresh);
+        setScenarioInputs(fresh);
+        setIsCompareMode(false);
+        setResults(null);
+        setScenarioResults(null);
+        setValidationError(null);
+        setActiveTab('inputs');
+        setIsDarkMode(window.matchMedia('(prefers-color-scheme: dark)').matches);
+    };
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const { name, value, type } = e.target;
@@ -460,7 +488,7 @@ const App: React.FC = () => {
                             <span>Settings</span>
                         </div>
                         <button
-                            onClick={() => setIsDarkMode(!isDarkMode)}
+                            onClick={toggleDarkMode}
                             aria-label="Toggle Dark Mode"
                             className="w-full flex items-center justify-between px-4 py-2 rounded-lg text-slate-400 hover:bg-slate-800 transition-colors"
                         >
@@ -478,6 +506,14 @@ const App: React.FC = () => {
                                 <Download size={16} /> Export
                             </button>
                         </div>
+                        <button
+                            onClick={handleClearData}
+                            aria-label="Clear my data"
+                            className="w-full mt-2 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-rose-300 transition-colors text-sm border border-slate-700 hover:border-rose-800"
+                        >
+                            <Trash2 size={16} /> Clear my data
+                        </button>
+                        <p className="mt-2 px-1 text-[11px] leading-snug text-slate-500">Your inputs are saved only in this browser and never sent anywhere.</p>
                         <input
                             type="file"
                             ref={fileInputRef}

@@ -34,6 +34,27 @@ describe('App Component', () => {
         expect(screen.getByText(/Defaults are the 2027 federal brackets/i)).toBeInTheDocument();
     });
 
+    it('clears saved data after confirmation and resets to the sample inputs', () => {
+        const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        const removeSpy = vi.spyOn(Storage.prototype, 'removeItem');
+        render(<App />);
+        const ageInput = screen.getByLabelText(/Your Age/i) as HTMLInputElement;
+        fireEvent.change(ageInput, { target: { value: '60' } });
+        fireEvent.click(screen.getByLabelText('Clear my data'));
+        expect(confirmSpy).toHaveBeenCalled();
+        expect(removeSpy).toHaveBeenCalledWith('retirewise_inputs');
+        expect(removeSpy).toHaveBeenCalledWith('retirewise_darkmode');
+        expect((screen.getByLabelText(/Your Age/i) as HTMLInputElement).value).toBe(String(DEFAULT_INPUTS.currentAge));
+    });
+
+    it('keeps data when the visitor cancels the clear', () => {
+        vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const removeSpy = vi.spyOn(Storage.prototype, 'removeItem');
+        render(<App />);
+        fireEvent.click(screen.getByLabelText('Clear my data'));
+        expect(removeSpy).not.toHaveBeenCalled();
+    });
+
     it('renders configuration inputs', () => {
         render(<App />);
         expect(screen.getByText(/Personal Details/i)).toBeInTheDocument();
