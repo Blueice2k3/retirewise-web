@@ -636,6 +636,9 @@ const App: React.FC = () => {
                             <SectionCard title="Expenses & Strategy" icon={<Calculator size={20} />} colorClass="text-rose-500">
                                 <div className="space-y-4">
                                     <InputGroup label="Annual Expenses" prefix="$" {...commonInputProps('annualExpenses')} />
+                                    {(isMarried || isScenarioMarried) && (
+                                        <InputGroup isPercentage label="Survivor Spending %" suffix="%" step="0.01" {...commonInputProps('survivorExpensePercent')} disableBase={!isMarried} disableScenario={!isScenarioMarried} tooltip="Share of your joint spending the survivor needs after the first death. 75% is a common estimate." />
+                                    )}
 
                                     <div className={responsiveGridClass}>
                                         <InputGroup label="Healthcare (You)" prefix="$" {...commonInputProps('healthcareCosts')} />
@@ -851,9 +854,9 @@ const App: React.FC = () => {
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                            <KPICard title="Probability of Success" value={`${(results.successRate * 100).toFixed(1)}%`} subtext="Chance money lasts through plan" color={successColor} isPercentage={true} scenarioValue={scenarioResults ? `${(scenarioResults.successRate * 100).toFixed(1)}%` : undefined} delta={scenarioResults ? scenarioResults.successRate - results.successRate : undefined} />
+                            <KPICard title="Probability of Success" value={`${(results.successRate * 100).toFixed(1)}%`} subtext={results.medianDepletionAge ? `Plans that fail run out around age ${results.medianDepletionAge}` : "Chance money lasts through plan"} color={successColor} isPercentage={true} scenarioValue={scenarioResults ? `${(scenarioResults.successRate * 100).toFixed(1)}%` : undefined} delta={scenarioResults ? scenarioResults.successRate - results.successRate : undefined} />
                             <KPICard title="Median Legacy" value={currency.format(results.medianLegacy)} subtext="Estimated estate value" color="blue" scenarioValue={scenarioResults ? currency.format(scenarioResults.medianLegacy) : undefined} delta={scenarioResults ? scenarioResults.medianLegacy - results.medianLegacy : undefined} />
-                            <KPICard title="Worst Case (5%)" value={currency.format(results.cvar)} subtext="Worst market outcomes" color={results.cvar < 0 ? 'red' : 'yellow'} scenarioValue={scenarioResults ? currency.format(scenarioResults.cvar) : undefined} delta={scenarioResults ? scenarioResults.cvar - results.cvar : undefined} />
+                            <KPICard title="Worst 5% (Average)" value={currency.format(results.cvar)} subtext="Average legacy of the worst 5% of trials" color={results.cvar < 0 ? 'red' : 'yellow'} scenarioValue={scenarioResults ? currency.format(scenarioResults.cvar) : undefined} delta={scenarioResults ? scenarioResults.cvar - results.cvar : undefined} />
                             <KPICard title="Ending Balance (Base)" value={currency.format(results.baseCase[results.baseCase.length - 1].portfolioEnd)} subtext="Avg market return outcome" color="green" scenarioValue={scenarioResults ? currency.format(scenarioResults.baseCase[scenarioResults.baseCase.length - 1].portfolioEnd) : undefined} delta={scenarioResults ? scenarioResults.baseCase[scenarioResults.baseCase.length - 1].portfolioEnd - results.baseCase[results.baseCase.length - 1].portfolioEnd : undefined} />
                         </div>
 

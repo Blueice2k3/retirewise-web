@@ -7,10 +7,15 @@ export const IRS_UNIFORM_LIFETIME_TABLE: Record<number, number> = {
   79: 21.1, 80: 20.2, 81: 19.4, 82: 18.5, 83: 17.7, 84: 16.8, 85: 16.0,
   86: 15.2, 87: 14.4, 88: 13.7, 89: 12.9, 90: 12.2, 91: 11.5, 92: 10.8,
   93: 10.1, 94: 9.5, 95: 8.9, 96: 8.4, 97: 7.8, 98: 7.3, 99: 6.8,
-  100: 6.4, 101: 6.0, 102: 5.6, 103: 5.2, 104: 4.9, 105: 4.6, 110: 3.5, 115: 2.9, 120: 2.0
+  100: 6.4, 101: 6.0, 102: 5.6, 103: 5.2, 104: 4.9, 105: 4.6, 106: 4.3, 107: 4.1,
+  108: 3.9, 109: 3.7, 110: 3.5, 111: 3.4, 112: 3.3, 113: 3.1, 114: 3.0, 115: 2.9,
+  116: 2.8, 117: 2.7, 118: 2.5, 119: 2.3, 120: 2.0
 };
 
-// Simplified SSA Period Life Table 2020
+// Simplified SSA Period Life Table 2020 (annual probability of death).
+// Ages below the first entry use MORTALITY_PROB_UNDER_50; ages between entries
+// use the nearest lower entry (see getMortalityProb in services/engine.ts).
+export const MORTALITY_PROB_UNDER_50 = 0.003;
 export const MORTALITY_TABLE: Record<number, number> = {
   50: 0.004, 51: 0.005, 52: 0.005, 53: 0.006, 54: 0.006, 55: 0.007,
   56: 0.008, 57: 0.008, 58: 0.009, 59: 0.010, 60: 0.011, 61: 0.012,
@@ -23,7 +28,8 @@ export const MORTALITY_TABLE: Record<number, number> = {
   98: 0.327, 99: 0.351, 100: 0.375, 105: 0.500, 110: 1.00
 };
 
-// Default Tax Constants (2025/TCJA)
+// Default Tax Constants (2026 tax year, IRS Rev. Proc. 2025-32).
+// Every dollar figure in this file uses 2026 as the base year and is inflated from there.
 export const DEFAULT_TAX_BRACKETS_SINGLE = [
   { floor: 0, rate: 0.10 },
   { floor: 12400, rate: 0.12 },
@@ -46,35 +52,54 @@ export const DEFAULT_TAX_BRACKETS_MARRIED = [
 
 export const DEFAULT_STD_DEDUCTION_SINGLE = 16100;
 export const DEFAULT_STD_DEDUCTION_MARRIED = 32200;
-export const STD_DEDUCTION_CATCHUP_SINGLE = 1950; // Age 65+
-export const STD_DEDUCTION_CATCHUP_MARRIED = 1550; // Age 65+ (per person)
+export const STD_DEDUCTION_CATCHUP_SINGLE = 2050; // Age 65+ (2026)
+export const STD_DEDUCTION_CATCHUP_MARRIED = 1650; // Age 65+ (per person, 2026)
 
 export const RMD_START_AGE = 73;
 
-// Base 2025 Capital Gains Brackets (To be inflated)
-export const LTCG_0_LIMIT_SINGLE = 47025;
-export const LTCG_0_LIMIT_MARRIED = 94050;
-export const LTCG_15_LIMIT_SINGLE = 518900;
-export const LTCG_15_LIMIT_MARRIED = 583750;
+// 2026 Capital Gains Brackets (taxable income ceilings; inflated in the sim)
+export const LTCG_0_LIMIT_SINGLE = 49450;
+export const LTCG_0_LIMIT_MARRIED = 98900;
+export const LTCG_15_LIMIT_SINGLE = 545500;
+export const LTCG_15_LIMIT_MARRIED = 613700;
 
-// IRMAA Brackets (2025 Projected)
+// IRMAA (2026). Surcharge = annual Part B + Part D adjustment PER PERSON on
+// Medicare. Each enrolled spouse pays it, so do NOT double these for couples;
+// only the MAGI thresholds differ by filing status.
+// Part B adjustments: $81.20 / $202.90 / $324.60 / $446.30 / $487.00 per month;
+// Part D: $14.50 / $37.50 / $60.40 / $83.30 / $91.00 per month (SSA POMS HI 01101.020).
 export const IRMAA_BRACKETS_SINGLE = [
-  { threshold: 106000, surcharge: 0 },
-  { threshold: 133000, surcharge: 1070 }, // Tier 1
-  { threshold: 160000, surcharge: 2690 }, // Tier 2
-  { threshold: 191000, surcharge: 4300 }, // Tier 3
-  { threshold: 500000, surcharge: 5900 }, // Tier 4
-  { threshold: Infinity, surcharge: 6500 } // Tier 5
+  { threshold: 109000, surcharge: 0 },
+  { threshold: 137000, surcharge: 1148.40 }, // Tier 1
+  { threshold: 171000, surcharge: 2884.80 }, // Tier 2
+  { threshold: 205000, surcharge: 4620.00 }, // Tier 3
+  { threshold: 500000, surcharge: 6355.20 }, // Tier 4
+  { threshold: Infinity, surcharge: 6936.00 } // Tier 5
 ];
 
 export const IRMAA_BRACKETS_MARRIED = [
-  { threshold: 212000, surcharge: 0 },
-  { threshold: 266000, surcharge: 1070 * 2 },
-  { threshold: 320000, surcharge: 2690 * 2 },
-  { threshold: 382000, surcharge: 4300 * 2 },
-  { threshold: 750000, surcharge: 5900 * 2 },
-  { threshold: Infinity, surcharge: 6500 * 2 }
+  { threshold: 218000, surcharge: 0 },
+  { threshold: 274000, surcharge: 1148.40 },
+  { threshold: 342000, surcharge: 2884.80 },
+  { threshold: 410000, surcharge: 4620.00 },
+  { threshold: 750000, surcharge: 6355.20 },
+  { threshold: Infinity, surcharge: 6936.00 }
 ];
+
+// Social Security wage base (2026), used for FICA
+export const SS_WAGE_BASE = 184500;
+
+// Employee contribution limits (2026). The engine lets one person's pre-tax +
+// Roth deferrals share a single cap of two plans (e.g. 401k/403b + 457(b)) plus
+// an IRA, with age-based catch-ups.
+export const LIMIT_402G = 24500;
+export const LIMIT_402G_CATCHUP_50 = 8000;
+export const LIMIT_402G_CATCHUP_60_63 = 11250;
+export const LIMIT_IRA = 7500;
+export const LIMIT_IRA_CATCHUP_50 = 1100;
+
+// Spending after the first death of a married couple, as a share of joint spending
+export const DEFAULT_SURVIVOR_EXPENSE_PERCENT = 0.75;
 
 // Historical US CPI Inflation Distribution (1928-2024)
 export const HISTORICAL_INFLATION_MEAN = 0.03;
@@ -146,6 +171,7 @@ export const DEFAULT_INPUTS: UserInputs = {
 
   // Expenses
   annualExpenses: 110000,
+  survivorExpensePercent: DEFAULT_SURVIVOR_EXPENSE_PERCENT,
   healthcareCosts: 6000, // Per person estimate
   healthcareStartAge: 65,
   spouseHealthcareCosts: 6000, // Per person estimate

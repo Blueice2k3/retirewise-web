@@ -90,6 +90,7 @@ export interface UserInputs {
 
   // Expenses
   annualExpenses: number;
+  survivorExpensePercent?: number; // Share of joint spending after the first death (default 0.75)
   healthcareCosts: number; // Primary
   healthcareStartAge: number; // Primary
   spouseHealthcareCosts: number; // Spouse
@@ -187,12 +188,15 @@ export interface YearlyResult {
   // Meta
   isRetired: boolean;
   guardrailAction?: string;
+  solverWarning?: boolean; // Withdrawal solver didn't settle within 50 passes
 }
 
 export interface SimulationSummary {
   baseCase: YearlyResult[];
   successRate: number; // 0-1
   medianLegacy: number;
-  worstCaseLegacy: number; // 10th percentile
-  cvar: number; // Worst 5%
+  worstCaseLegacy: number; // 10th percentile legacy
+  cvar: number; // Average legacy of the worst 5% of trials (conditional value at risk)
+  failedTrials?: number; // Trials where the portfolio ran out while someone was alive
+  medianDepletionAge?: number; // Median age (yours) when failing trials ran out; undefined if none failed
 }

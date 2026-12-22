@@ -12,6 +12,7 @@ import {
 import {
   IRS_UNIFORM_LIFETIME_TABLE,
   MORTALITY_TABLE,
+  MORTALITY_PROB_UNDER_50,
   IRMAA_BRACKETS_SINGLE,
   IRMAA_BRACKETS_MARRIED,
   RMD_START_AGE,
@@ -32,7 +33,16 @@ import {
   NQ_DIVIDEND_YIELD_PRE_RET,
   NQ_DIVIDEND_YIELD_IN_RET,
   NQ_INTEREST_YIELD,
-  NQ_REALIZED_CAPGAIN_RATE
+  NQ_REALIZED_CAPGAIN_RATE,
+  SS_WAGE_BASE,
+  LIMIT_402G,
+  LIMIT_402G_CATCHUP_50,
+  LIMIT_402G_CATCHUP_60_63,
+  LIMIT_IRA,
+  LIMIT_IRA_CATCHUP_50,
+  DEFAULT_SURVIVOR_EXPENSE_PERCENT,
+  DEFAULT_TAX_BRACKETS_MARRIED,
+  DEFAULT_TAX_BRACKETS_SINGLE
 } from '../constants';
 
 // --- UTILS ---
@@ -66,14 +76,52 @@ function getBracketCeiling(rate: number, brackets: TaxBracket[]): number {
   return brackets[idx + 1].floor - 1;
 }
 
-function calculateIRMAA(magi: number, filingStatus: FilingStatus, inflationFactor: number): number {
+// Annual probability of death at a given age. Ages under 50 use a small flat
+// rate; ages between table entries use the nearest lower entry.
+export function getMortalityProb(age: number): number {
+  if (age < 50) return MORTALITY_PROB_UNDER_50;
+  for (let a = Math.floor(age); a >= 50; a--) {
+    if (MORTALITY_TABLE[a] !== undefined) return MORTALITY_TABLE[a];
+  }
+  return MORTALITY_PROB_UNDER_50;
+}
+
+// IRS Uniform Lifetime Table divisor (nearest lower entry, floor of 2.0)
+function getRmdDivisor(age: number): number {
+  for (let a = Math.floor(age); a >= 72; a--) {
+    if (IRS_UNIFORM_LIFETIME_TABLE[a] !== undefined) return IRS_UNIFORM_LIFETIME_TABLE[a];
+  }
+  return 2.0;
+}
+
+// Converts married-filing-jointly brackets to a single filer's. The default
+// 2026 table maps exactly; custom brackets are halved (exact for every 2026
+// bracket except the 37% floor).
+export function toSingleBrackets(brackets: TaxBracket[]): TaxBracket[] {
+  const isDefaultMarried = brackets.length === DEFAULT_TAX_BRACKETS_MARRIED.length &&
+    brackets.every((b, i) => b.floor === DEFAULT_TAX_BRACKETS_MARRIED[i].floor && b.rate === DEFAULT_TAX_BRACKETS_MARRIED[i].rate);
+  if (isDefaultMarried) return DEFAULT_TAX_BRACKETS_SINGLE.map(b => ({ ...b }));
+  return brackets.map(b => ({ floor: b.floor / 2, rate: b.rate }));
+}
+
+// Per-person annual IRMAA surcharge. Thresholds and surcharges both inflate.
+export function calculateIRMAA(magi: number, filingStatus: FilingStatus, inflationFactor: number): number {
   const isMarried = filingStatus === FilingStatus.MarriedFilingJointly;
   const brackets = isMarried ? IRMAA_BRACKETS_MARRIED : IRMAA_BRACKETS_SINGLE;
   for (const bracket of brackets) {
-    // Inflate thresholds to prevent bracket creep
-    if (magi <= bracket.threshold * inflationFactor) return bracket.surcharge;
+    if (magi <= bracket.threshold * inflationFactor) return bracket.surcharge * inflationFactor;
   }
-  return brackets[brackets.length - 1].surcharge;
+  return brackets[brackets.length - 1].surcharge * inflationFactor;
+}
+
+// Per-person cap on employee pre-tax + Roth deferrals combined: two workplace
+// plans (e.g. 401k/403b plus a 457(b)) and an IRA, with age-based catch-ups.
+export function contributionCap(age: number, inflationFactor: number): number {
+  let plan = LIMIT_402G;
+  if (age >= 60 && age <= 63) plan += LIMIT_402G_CATCHUP_60_63;
+  else if (age >= 50) plan += LIMIT_402G_CATCHUP_50;
+  const ira = LIMIT_IRA + (age >= 50 ? LIMIT_IRA_CATCHUP_50 : 0);
+  return (plan * 2 + ira) * inflationFactor;
 }
 
 // Helper to calculate Taxable Social Security independently
@@ -108,9 +156,9 @@ export function calculateTotalTax(
 ): number {
   const isMarried = filingStatus === FilingStatus.MarriedFilingJointly;
 
-  // Calculate Taxable SS locally for tax purposes
-  // Note: ordinaryIncome passed here should NOT include SS yet
-  const taxableSS = calculateTaxableSS(ssBenefit, ordinaryIncome, filingStatus);
+  // Taxable SS. ordinaryIncome must NOT include SS. Provisional income counts
+  // capital gains too (they are part of AGI).
+  const taxableSS = calculateTaxableSS(ssBenefit, ordinaryIncome + longTermCapGains, filingStatus);
 
   const grossOrdinary = ordinaryIncome + taxableSS;
   const taxableOrdinary = Math.max(0, grossOrdinary - standardDeduction);
@@ -159,21 +207,30 @@ export function calculateTotalTax(
     niit = Math.min(niitMagi - niitThreshold, netInvestmentIncome) * 0.038;
   }
 
-  const stateTax = Math.max(0, (taxableOrdinary + taxableLTCG) * stateTaxRate);
+  // State tax: flat rate on income excluding Social Security, which NC and
+  // most other states don't tax. Uses the federal standard deduction.
+  const stateTaxableOrd = Math.max(0, ordinaryIncome - standardDeduction);
+  const stateUnusedDed = Math.max(0, standardDeduction - ordinaryIncome);
+  const stateTaxableLTCG = Math.max(0, longTermCapGains - stateUnusedDed);
+  const stateTax = Math.max(0, (stateTaxableOrd + stateTaxableLTCG) * stateTaxRate);
   return fedOrdTax + fedLtcgTax + niit + stateTax;
 }
 
 export function calculateRMD(prevYearBalance: number, age: number): number {
   if (age < RMD_START_AGE || prevYearBalance <= 0) return 0;
-  const divisor = IRS_UNIFORM_LIFETIME_TABLE[age] || 2.0;
-  return prevYearBalance / divisor;
+  return prevYearBalance / getRmdDivisor(age);
+}
+
+interface SingleRun {
+  results: YearlyResult[];
+  depletionAge: number | null; // Your age when the portfolio first ran out while someone was alive
 }
 
 function runSingleSimulation(
   inputs: UserInputs,
   useRandomReturns: boolean,
   trialSeed: number
-): YearlyResult[] {
+): SingleRun {
   const rng = createSeededRNG(trialSeed);
   const results: YearlyResult[] = [];
   const hasSpouse = inputs.filingStatus === FilingStatus.MarriedFilingJointly;
@@ -184,7 +241,7 @@ function runSingleSimulation(
   if (useRandomReturns && inputs.enableMortality) {
     const getDeathAge = (curr: number) => {
       for (let a = curr; a <= 115; a++) {
-        if (rng() < (MORTALITY_TABLE[a] || 0.5)) return a;
+        if (rng() < getMortalityProb(a)) return a;
       }
       return 115;
     };
@@ -206,6 +263,9 @@ function runSingleSimulation(
   let initialWithdrawalRate = 0;
   let hasSetInitialWR = false;
   let lastRealSpending = inputs.annualExpenses;
+  let survivorSpendingApplied = false;
+  const survivorExpPct = inputs.survivorExpensePercent ?? DEFAULT_SURVIVOR_EXPENSE_PERCENT;
+  let depletionAge: number | null = null;
 
   // IRMAA History
   const INIT_STOCK_DIV_YIELD = NQ_DIVIDEND_YIELD_PRE_RET;
@@ -234,6 +294,13 @@ function runSingleSimulation(
     if (!isAlive && !isSpouseAlive) break;
     const isRetired = age >= inputs.retirementAge, isSpouseRetired = hasSpouse ? spouseAge >= inputs.spouseRetirementAge : true;
     const householdRetired = (isAlive ? isRetired : true) && (isSpouseAlive ? isSpouseRetired : true);
+
+    // Filing status this year. After the first death of a married couple the
+    // survivor files Single from the following year: single brackets, standard
+    // deduction, LTCG limits, SS taxability and IRMAA thresholds.
+    const effMarried = hasSpouse && isAlive && isSpouseAlive;
+    const survivorMode = hasSpouse && !effMarried;
+    const effFiling = effMarried ? FilingStatus.MarriedFilingJointly : FilingStatus.Single;
 
     // Asset Allocation
     let equityAlloc = inputs.initialEquityPercent;
@@ -281,52 +348,37 @@ function runSingleSimulation(
     const salaryFactor = Math.pow(1 + inputs.salaryGrowth, yr);
 
     // Standard Deduction with Age Catch-up
-    let stdDeductionAdjusted = inputs.standardDeduction * inflationFactor;
-    if (isAlive && age >= 65) stdDeductionAdjusted += (hasSpouse ? STD_DEDUCTION_CATCHUP_MARRIED : STD_DEDUCTION_CATCHUP_SINGLE) * inflationFactor;
-    if (isSpouseAlive && spouseAge >= 65) stdDeductionAdjusted += STD_DEDUCTION_CATCHUP_MARRIED * inflationFactor;
+    const baseStdDeduction = survivorMode ? inputs.standardDeduction / 2 : inputs.standardDeduction;
+    let stdDeductionAdjusted = baseStdDeduction * inflationFactor;
+    const ageCatchUp = effMarried ? STD_DEDUCTION_CATCHUP_MARRIED : STD_DEDUCTION_CATCHUP_SINGLE;
+    if (isAlive && age >= 65) stdDeductionAdjusted += ageCatchUp * inflationFactor;
+    if (isSpouseAlive && spouseAge >= 65) stdDeductionAdjusted += ageCatchUp * inflationFactor;
 
     // LTCG Inflation
-    const ltcg0Limit = (hasSpouse ? LTCG_0_LIMIT_MARRIED : LTCG_0_LIMIT_SINGLE) * inflationFactor;
-    const ltcg15Limit = (hasSpouse ? LTCG_15_LIMIT_MARRIED : LTCG_15_LIMIT_SINGLE) * inflationFactor;
+    const ltcg0Limit = (effMarried ? LTCG_0_LIMIT_MARRIED : LTCG_0_LIMIT_SINGLE) * inflationFactor;
+    const ltcg15Limit = (effMarried ? LTCG_15_LIMIT_MARRIED : LTCG_15_LIMIT_SINGLE) * inflationFactor;
 
-    // Inflate Tax Brackets
-    const adjustedTaxBrackets = inputs.federalTaxBrackets.map(b => ({
+    // Inflate Tax Brackets (single brackets for a surviving spouse)
+    const baseBrackets = survivorMode ? toSingleBrackets(inputs.federalTaxBrackets) : inputs.federalTaxBrackets;
+    const adjustedTaxBrackets = baseBrackets.map(b => ({
       floor: b.floor * inflationFactor,
       rate: b.rate
     }));
 
-    // IRS Contribution Limits (2026 Base)
-    const LIMIT_401K = 24500 * inflationFactor;
-    const LIMIT_IRA = 7500 * inflationFactor;
-    const LIMIT_CATCHUP_401K_BASE = 8000 * inflationFactor;
-    const LIMIT_CATCHUP_401K_SPECIAL = 11250 * inflationFactor; // Ages 60-63
-    const LIMIT_CATCHUP_IRA = 1100 * inflationFactor;
-
-    const get401kCatchUp = (age: number) => {
-      if (age < 50) return 0;
-      if (age >= 60 && age <= 63) return LIMIT_CATCHUP_401K_SPECIAL;
-      return LIMIT_CATCHUP_401K_BASE;
+    // Contribution caps: one shared cap for pre-tax + Roth deferrals per person
+    const capPrimary = contributionCap(age, inflationFactor);
+    const capSpouse = contributionCap(spouseAge, inflationFactor);
+    const capDeferrals = (pre: number, roth: number, cap: number): [number, number] => {
+      const total = pre + roth;
+      if (total <= cap || total <= 0) return [pre, roth];
+      const scale = cap / total; // keep the user's pre-tax/Roth mix
+      return [pre * scale, roth * scale];
     };
-
-    // IRA Catch-up is flat 50+
-    const getIraCatchUp = (age: number) => age >= 50 ? LIMIT_CATCHUP_IRA : 0;
-
-    // Relaxed Limits: Allow filling both 401k and IRA buckets in either category since UI groups them
-    // SUPPORT 457(b): We essentially double the 401k limit to allow users with both plans to max out both.
-    // This allows up to ~$56k (2026) in pre-tax/Roth work contributions + IRA.
-    const combinedLimit = (LIMIT_401K * 2) + LIMIT_IRA;
-    const combinedCatchUp = (age: number) => (get401kCatchUp(age) * 2) + getIraCatchUp(age);
-
-    const maxPreTax = combinedLimit + combinedCatchUp(age);
-    const maxRoth = combinedLimit + combinedCatchUp(age);
-
-    const maxPreTaxSpouse = combinedLimit + combinedCatchUp(spouseAge);
-    const maxRothSpouse = combinedLimit + combinedCatchUp(spouseAge);
 
     // --- 0. FICA Tax Calculation (On Earned Income) ---
     // Note: 401k contributions are subject to FICA, so Gross Salary is correct base.
     const wageGrowthFactor = Math.pow(1 + Math.max(0.035, inputs.salaryGrowth), yr);
-    const ssWageBase = 176100 * wageGrowthFactor;
+    const ssWageBase = SS_WAGE_BASE * wageGrowthFactor;
 
     const calcFica = (wage: number) => {
       if (wage <= 0) return 0;
@@ -383,8 +435,12 @@ function runSingleSimulation(
     // --- 3. Incomes ---
     const totalSalary = s1 + s2;
     // Inflate from SS Start Age
-    const ss1 = (isAlive && age >= inputs.ssStartAge) ? inputs.socialSecurity * Math.pow(1 + inputs.ssInflation, yr) : 0;
-    const ss2 = (isSpouseAlive && spouseAge >= inputs.spouseSsStartAge) ? inputs.spouseSocialSecurity * Math.pow(1 + inputs.ssInflation, yr) : 0;
+    // Survivor benefit: after the first death the survivor keeps the larger of
+    // the two benefits (paid from the survivor's own start age).
+    const ssBase1 = (hasSpouse && isAlive && !isSpouseAlive) ? Math.max(inputs.socialSecurity, inputs.spouseSocialSecurity) : inputs.socialSecurity;
+    const ssBase2 = (hasSpouse && isSpouseAlive && !isAlive) ? Math.max(inputs.spouseSocialSecurity, inputs.socialSecurity) : inputs.spouseSocialSecurity;
+    const ss1 = (isAlive && age >= inputs.ssStartAge) ? ssBase1 * Math.pow(1 + inputs.ssInflation, yr) : 0;
+    const ss2 = (isSpouseAlive && spouseAge >= inputs.spouseSsStartAge) ? ssBase2 * Math.pow(1 + inputs.ssInflation, yr) : 0;
     const totalSS = ss1 + ss2;
 
     // Pension with specific inflation (Use yr for "Today's Dollars")
@@ -410,7 +466,8 @@ function runSingleSimulation(
     const totalIncome = totalSalary + totalSS + totalPension + otherInc;
 
     // --- 4. Expenses ---
-    let expenses = inputs.annualExpenses * inflationFactor;
+    // A one-person household spends less after the first death
+    let expenses = inputs.annualExpenses * inflationFactor * (survivorMode ? survivorExpPct : 1);
     let guardrailMsg = "";
 
     if (inputs.spendingStrategy === SpendingStrategy.Guardrails && householdRetired) {
@@ -418,11 +475,17 @@ function runSingleSimulation(
       if (!hasSetInitialWR && currentPortfolio > 0) {
         initialWithdrawalRate = expenses / currentPortfolio;
         hasSetInitialWR = true;
+        if (survivorMode) survivorSpendingApplied = true;
       }
 
       if (hasSetInitialWR && yr > 0) {
         let proposedSpending = lastRealSpending * (1 + yearInflation);
-        const currentWR = proposedSpending / currentPortfolio;
+        // Apply the survivor reduction once, in the year the household shrinks
+        if (survivorMode && !survivorSpendingApplied) {
+          proposedSpending *= survivorExpPct;
+          survivorSpendingApplied = true;
+        }
+        const currentWR = currentPortfolio > 0 ? proposedSpending / currentPortfolio : Infinity;
 
         if (currentWR > initialWithdrawalRate * 1.2) {
           proposedSpending = proposedSpending * 0.9;
@@ -469,11 +532,29 @@ function runSingleSimulation(
     // Fix Lookback Indexing: Use yr directly (array grows annually)
     const lookbackIndex = yr;
     const lookbackMagi = magiHistory[lookbackIndex] || magiHistory[0];
-    const effFiling = (!isAlive || !isSpouseAlive) ? FilingStatus.Single : inputs.filingStatus;
 
     // Inflate IRMAA Brackets
     const irmaaCost = ((isAlive && age >= 65) ? calculateIRMAA(lookbackMagi, effFiling, inflationFactor) : 0) + ((isSpouseAlive && spouseAge >= 65) ? calculateIRMAA(lookbackMagi, effFiling, inflationFactor) : 0);
     const totalExpenses = expenses + hcCost + irmaaCost;
+
+    // Savings Logic (amounts first; balances are credited after conversions)
+    const canSave1 = isAlive && !isRetired;
+    const canSave2 = isSpouseAlive && !isSpouseRetired;
+
+    const [sPre1, sRoth1] = canSave1
+      ? capDeferrals(inputs.savingPreTax * salaryFactor, inputs.savingRoth * salaryFactor, capPrimary) : [0, 0];
+    const sMatch1 = canSave1 ? inputs.savingMatch * salaryFactor : 0;
+    const sTax1 = canSave1 ? inputs.savingTaxable * salaryFactor : 0;
+
+    const [sPre2, sRoth2] = canSave2
+      ? capDeferrals(inputs.savingPreTaxSpouse * salaryFactor, inputs.savingRothSpouse * salaryFactor, capSpouse) : [0, 0];
+    const sMatch2 = canSave2 ? inputs.savingMatchSpouse * salaryFactor : 0;
+    const sTax2 = canSave2 ? inputs.savingTaxableSpouse * salaryFactor : 0;
+
+    const totalPreTaxSave = sPre1 + sPre2;
+    const totalMatchSave = sMatch1 + sMatch2;
+    const totalRothSave = sRoth1 + sRoth2;
+    const totalTaxableSave = sTax1 + sTax2;
 
     // Roth Conversions (Prior to withdrawals)
     let conversionAmount = 0;
@@ -484,9 +565,23 @@ function runSingleSimulation(
       if (inputs.rothStrategy === RothConversionStrategy.AnnualAmount) {
         conversionAmount = inputs.rothAmount * inflationFactor;
       } else if (inputs.rothStrategy === RothConversionStrategy.FillBracket) {
-        const taxableBeforeConversion = Math.max(0, (totalSalary + totalPension + totalRMD + otherInc + qualDivIncome + ordInterestIncome) - stdDeductionAdjusted);
+        // Fill ordinary taxable income up to the target bracket's ceiling.
+        // Qualified dividends and capital gains stack above ordinary income, so
+        // they are left out; taxable SS rises with the conversion, so iterate.
+        const ordBeforeConversion = totalSalary + totalPension + totalRMD + otherInc + ordInterestIncome - totalPreTaxSave;
+        const ltcgBase = qualDivIncome + annualRealizedCapGains;
         const targetTaxableIncome = getBracketCeiling(inputs.rothTargetBracketRate, adjustedTaxBrackets);
-        conversionAmount = Math.max(0, targetTaxableIncome - taxableBeforeConversion);
+        const taxableOrdinaryWith = (conv: number) =>
+          Math.max(0, ordBeforeConversion + conv + calculateTaxableSS(totalSS, ordBeforeConversion + conv + ltcgBase, effFiling) - stdDeductionAdjusted);
+        if (Number.isFinite(targetTaxableIncome)) {
+          let conv = Math.max(0, targetTaxableIncome - taxableOrdinaryWith(0));
+          for (let k = 0; k < 8; k++) {
+            const overshoot = taxableOrdinaryWith(conv) - targetTaxableIncome;
+            if (Math.abs(overshoot) < 1) break;
+            conv = Math.max(0, conv - overshoot);
+          }
+          conversionAmount = conv;
+        }
       }
 
       conversionAmount = Math.min(conversionAmount, availableForConversion);
@@ -494,25 +589,6 @@ function runSingleSimulation(
       const ratio = bPreTax / (bPreTax + bPreTaxSpouse || 1);
       bPreTax -= conversionAmount * ratio; bPreTaxSpouse -= conversionAmount * (1 - ratio); bRoth += conversionAmount;
     }
-
-    // Savings Logic
-    const canSave1 = isAlive && !isRetired;
-    const canSave2 = isSpouseAlive && !isSpouseRetired;
-
-    const sPre1 = canSave1 ? Math.min(inputs.savingPreTax * salaryFactor, maxPreTax) : 0;
-    const sMatch1 = canSave1 ? inputs.savingMatch * salaryFactor : 0;
-    const sRoth1 = canSave1 ? Math.min(inputs.savingRoth * salaryFactor, maxRoth) : 0;
-    const sTax1 = canSave1 ? inputs.savingTaxable * salaryFactor : 0;
-
-    const sPre2 = canSave2 ? Math.min(inputs.savingPreTaxSpouse * salaryFactor, maxPreTaxSpouse) : 0;
-    const sMatch2 = canSave2 ? inputs.savingMatchSpouse * salaryFactor : 0;
-    const sRoth2 = canSave2 ? Math.min(inputs.savingRothSpouse * salaryFactor, maxRothSpouse) : 0;
-    const sTax2 = canSave2 ? inputs.savingTaxableSpouse * salaryFactor : 0;
-
-    const totalPreTaxSave = sPre1 + sPre2;
-    const totalMatchSave = sMatch1 + sMatch2;
-    const totalRothSave = sRoth1 + sRoth2;
-    const totalTaxableSave = sTax1 + sTax2;
 
     bPreTax += sPre1 + sMatch1;
     bPreTaxSpouse += sPre2 + sMatch2;
@@ -551,6 +627,16 @@ function runSingleSimulation(
     let iterations = 0;
     let finalTax = 0;
     let currLtcg = 0;
+    let converged = false;
+
+    // Marginal rate on extra ordinary income (federal bracket + state), used to
+    // gross up pre-tax withdrawals instead of a fixed guess
+    const marginalOrdinaryRate = (taxableOrdinaryIncome: number) => {
+      const taxable = Math.max(0, taxableOrdinaryIncome - stdDeductionAdjusted);
+      let rate = adjustedTaxBrackets[0]?.rate || 0.10;
+      for (const b of adjustedTaxBrackets) if (taxable >= b.floor) rate = b.rate;
+      return Math.min(0.6, rate + inputs.stateTaxRate);
+    };
 
     while (iterations < 50) {
       // Derive Ltcg (Withdrawals + Qualified Dividends)
@@ -578,7 +664,7 @@ function runSingleSimulation(
 
       const deficit = totalOut - totalIn;
 
-      if (Math.abs(deficit) < 1.0) break; // Converged
+      if (Math.abs(deficit) < 1.0) { converged = true; break; }
 
       if (deficit > 0) {
         let remaining = deficit;
@@ -616,12 +702,12 @@ function runSingleSimulation(
         if (remaining > 0.5 && (bBrokerage - wBrokerage) < 1.0) {
           const availPre = (bPreTax + bPreTaxSpouse) - wPreTax;
           if (availPre > 0) {
-            // Heuristic: assume ~24% marginal tax
-            const needed = remaining / 0.76;
+            const keep = 1 - marginalOrdinaryRate(currentTaxableIncome);
+            const needed = remaining / keep;
             const take = Math.min(availPre, needed);
             wPreTax += take;
-            // Reduce remaining by NET proceeds (fix applied)
-            remaining = Math.max(0, remaining - (take * 0.76));
+            // Reduce remaining by NET proceeds
+            remaining = Math.max(0, remaining - (take * keep));
           }
         }
 
@@ -653,7 +739,7 @@ function runSingleSimulation(
           wRoth -= back; surplus -= back;
         }
         if (surplus > 0 && wPreTax > totalRMD) {
-          const marginal = 0.22;
+          const marginal = marginalOrdinaryRate(currentTaxableIncome);
           const reduceBy = surplus / (1 - marginal);
           const available = wPreTax - totalRMD;
           const back = Math.min(available, reduceBy);
@@ -668,10 +754,14 @@ function runSingleSimulation(
           wCash -= back; surplus -= back;
         }
 
-        if (surplus > 0.5) break;
+        if (surplus > 0.5) { converged = true; break; } // Nothing left to give back: surplus is reinvested
       }
       iterations++;
     }
+    // A deficit that withdrawals can't close means the money ran out this year
+    // (not a solver problem); flag only genuine non-convergence.
+    const portfolioLeft = (bCash - wCash) + (bBrokerage - wBrokerage) + (bPreTax + bPreTaxSpouse - wPreTax) + (bRoth - wRoth);
+    const solverWarning = !converged && portfolioLeft > 1;
 
     // Apply Changes
     bCash -= wCash;
@@ -701,44 +791,59 @@ function runSingleSimulation(
 
     const totalSavings = totalPlannedSavings + totalMatchSave + (netSurplus > 0 ? netSurplus : 0);
 
-    // IRMAA Lookback - Use correct AGI (Taxable SS, not Gross SS)
-    const currentTaxableSS = calculateTaxableSS(totalSS, baseOrdIncome, effFiling);
-    // MAGI for IRMAA = AGI + Tax Exempt Interest (assumed 0 here)
-    const irmaaMagi = baseOrdIncome + currentTaxableSS + currLtcg;
+    // IRMAA MAGI = AGI (+ tax-exempt interest, assumed 0). AGI includes
+    // pre-tax withdrawals and RMDs, capital gains and taxable SS.
+    const agiExSS = baseOrdIncome + wPreTax + currLtcg;
+    const currentTaxableSS = calculateTaxableSS(totalSS, agiExSS, effFiling);
+    const irmaaMagi = agiExSS + currentTaxableSS;
     magiHistory.push(irmaaMagi);
 
+    const portfolioEnd = bCash + bBrokerage + bPreTax + bPreTaxSpouse + bRoth;
+    if (depletionAge === null && portfolioEnd <= 1) depletionAge = age;
+
     results.push({
-      year: new Date().getFullYear() + yr, age, portfolioStart: 0, portfolioEnd: bCash + bBrokerage + bPreTax + bPreTaxSpouse + bRoth,
+      year: new Date().getFullYear() + yr, age, portfolioStart: 0, portfolioEnd,
       marketReturn: mktReturn, equityAllocation: equityAlloc, salary: totalSalary, socialSecurity: totalSS, pension: totalPension, otherIncome: otherInc,
       rmd: totalRMD, rothConversion: conversionAmount, expenses, extraExpenses: extraExp, taxes: finalTax, healthcare: hcCost, irmaa: irmaaCost,
       withdrawalCash: wCash, withdrawalBrokerage: wBrokerage, withdrawalPreTax: wPreTax, withdrawalPreTaxExtra: Math.max(0, wPreTax - totalRMD), withdrawalRoth: wRoth,
       balanceCash: bCash, balanceBrokerage: bBrokerage, balancePreTax: bPreTax + bPreTaxSpouse, balanceRoth: bRoth,
       totalIncome, totalSavings, totalPlannedSavings,
-      isRetired: householdRetired, guardrailAction: guardrailMsg
+      isRetired: householdRetired, guardrailAction: guardrailMsg,
+      solverWarning: solverWarning || undefined
     });
     age++; spouseAge++;
   }
-  return results;
+  return { results, depletionAge };
 }
 
 export function runSimulation(inputs: UserInputs, seed: number = Date.now()): SimulationSummary {
-  const baseCase = runSingleSimulation(inputs, false, seed);
+  const baseCase = runSingleSimulation(inputs, false, seed).results;
   if (!inputs.enableMonteCarlo) {
     const end = baseCase[baseCase.length - 1]?.portfolioEnd || 0;
     return { baseCase, successRate: end > 0 ? 1 : 0, medianLegacy: end, worstCaseLegacy: end, cvar: end };
   }
-  const SIMS = 1000, legacies: number[] = [];
+  const SIMS = 1000, legacies: number[] = [], depletionAges: number[] = [];
   let success = 0;
   for (let i = 0; i < SIMS; i++) {
-    const res = runSingleSimulation(inputs, true, (seed + (i * 99991)) | 0);
-    const end = res[res.length - 1]?.portfolioEnd || 0;
-    legacies.push(end); if (end > 1) success++;
+    const run = runSingleSimulation(inputs, true, (seed + (i * 99991)) | 0);
+    const end = run.results[run.results.length - 1]?.portfolioEnd || 0;
+    legacies.push(end);
+    if (end > 1) success++;
+    else if (run.depletionAge !== null) depletionAges.push(run.depletionAge);
   }
   legacies.sort((a, b) => a - b);
+  depletionAges.sort((a, b) => a - b);
+
+  // Conditional value at risk: the average legacy of the worst 5% of trials
+  const tailCount = Math.max(1, Math.floor(SIMS * 0.05));
+  const cvar = legacies.slice(0, tailCount).reduce((sum, v) => sum + v, 0) / tailCount;
+
   return {
     baseCase, successRate: success / SIMS,
     medianLegacy: legacies[Math.floor(SIMS * 0.5)] || 0,
     worstCaseLegacy: legacies[Math.floor(SIMS * 0.1)] || 0,
-    cvar: legacies[Math.floor(SIMS * 0.05)] || 0
+    cvar,
+    failedTrials: SIMS - success,
+    medianDepletionAge: depletionAges.length ? depletionAges[Math.floor(depletionAges.length / 2)] : undefined
   };
 }
