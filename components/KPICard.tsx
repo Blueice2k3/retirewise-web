@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { ArrowRight, Minus, TrendingUp, TrendingDown } from 'lucide-react';
+import { formatCurrency } from '../utils';
 
 interface KPICardProps {
   title: string;
@@ -53,7 +54,7 @@ export const KPICard: React.FC<KPICardProps> = ({
       const isPositive = delta > 0;
       const displayDelta = isPercentage 
         ? `${(absDelta * 100).toFixed(1)}%`
-        : new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(absDelta);
+        : formatCurrency(absDelta);
       
       const deltaColorClass = isPositive 
         ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' 

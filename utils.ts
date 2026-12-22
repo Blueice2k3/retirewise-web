@@ -25,3 +25,12 @@ export const validateInputs = (data: UserInputs): boolean => {
 
     return true;
 };
+
+// Whole-dollar USD formatting. Rounds first and drops the sign of anything
+// that rounds to zero, so tiny negatives never show as "-$0".
+const USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+export const formatCurrency = (value: number): string => {
+    if (!Number.isFinite(value)) return USD.format(0);
+    const rounded = Math.round(value);
+    return USD.format(rounded === 0 ? 0 : rounded);
+};

@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { UserInputs, SimulationSummary, SpendingStrategy, FilingStatus, AssetStrategy, CashFlowEvent, TaxBracket, RothConversionStrategy } from './types';
 import { DEFAULT_INPUTS, DEFAULT_TAX_BRACKETS_SINGLE, DEFAULT_TAX_BRACKETS_MARRIED, DEFAULT_STD_DEDUCTION_SINGLE, DEFAULT_STD_DEDUCTION_MARRIED } from './constants';
-import { validateInputs } from './utils';
+import { validateInputs, formatCurrency } from './utils';
 import { runSimulation } from './services/engine';
 import { InputGroup } from './components/InputGroup';
 import { KPICard } from './components/KPICard';
@@ -375,7 +375,7 @@ const App: React.FC = () => {
 
     const isMarried = inputs.filingStatus === FilingStatus.MarriedFilingJointly;
     const isScenarioMarried = isCompareMode && scenarioInputs.filingStatus === FilingStatus.MarriedFilingJointly;
-    const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+    const currency = { format: formatCurrency };
 
     const successColor = useMemo(() => {
         if (!results) return 'blue';
@@ -794,7 +794,7 @@ const App: React.FC = () => {
                             </SectionCard>
 
                             {/* CASH FLOW EVENTS */}
-                            <div className="md:col-span-3">
+                            <div className="md:col-span-2 lg:col-span-3">
                                 <SectionCard title="One-Time / Recurring Events" icon={<CalendarCheck size={20} />} colorClass="text-fuchsia-500">
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                                         <DynamicList title="Custom Expenses" type="expense" events={inputs.events} onUpdate={handleEventsUpdate} />
@@ -804,7 +804,7 @@ const App: React.FC = () => {
                             </div>
 
                             {/* TAX ASSUMPTIONS */}
-                            <div className="md:col-span-3">
+                            <div className="md:col-span-2 lg:col-span-3">
                                 <SectionCard title="Tax Detail" icon={<TableProperties size={20} />} colorClass="text-slate-500">
                                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                                         <div>

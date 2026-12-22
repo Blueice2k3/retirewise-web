@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateInputs } from './utils';
+import { validateInputs, formatCurrency } from './utils';
 import { DEFAULT_INPUTS } from './constants';
 import { UserInputs } from './types';
 
@@ -45,5 +45,22 @@ describe('Validation Logic', () => {
             ]
         };
         expect(validateInputs(inputs)).toBe(false);
+    });
+});
+
+describe('formatCurrency', () => {
+    it('never shows negative zero', () => {
+        expect(formatCurrency(-0)).toBe('$0');
+        expect(formatCurrency(-0.4)).toBe('$0');
+        expect(formatCurrency(0.4)).toBe('$0');
+    });
+
+    it('formats whole dollars with separators and signs', () => {
+        expect(formatCurrency(1234567.6)).toBe('$1,234,568');
+        expect(formatCurrency(-2500)).toBe('-$2,500');
+    });
+
+    it('shows $0 for values that are not finite', () => {
+        expect(formatCurrency(NaN)).toBe('$0');
     });
 });

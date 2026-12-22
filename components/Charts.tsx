@@ -5,6 +5,7 @@ import {
   BarChart, Bar, Legend, Line
 } from 'recharts';
 import { YearlyResult } from '../types';
+import { formatCurrency as formatUSD } from '../utils';
 
 interface ChartsProps {
   data: YearlyResult[];
@@ -64,7 +65,7 @@ export const PortfolioChart: React.FC<ChartsProps> = ({ data, scenarioData, isDa
           <Tooltip 
             wrapperStyle={{ zIndex: 1000 }}
             formatter={(value: number, name: string) => [
-                new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value),
+                formatUSD(value),
                 name === 'scenarioTotal' ? 'Scenario B Total' : name
             ]}
             contentStyle={{ 
@@ -129,7 +130,7 @@ export const CashFlowChart: React.FC<ChartsProps> = ({ data, scenarioData, isDar
             <YAxis stroke={textColor} fontSize={12} tickFormatter={formatCurrency} tickLine={false} axisLine={false} />
             <Tooltip 
               wrapperStyle={{ zIndex: 1000 }}
-              formatter={(value: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(value)}
+              formatter={(value: number) => formatUSD(value)}
               contentStyle={{ 
                 backgroundColor: tooltipBg, 
                 borderRadius: '8px', 
