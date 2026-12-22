@@ -325,4 +325,19 @@ describe('App Component', () => {
         fireEvent.click(toggleBtn);
         expect(document.documentElement.classList.contains('dark')).toBe(false);
     });
+
+    it('opens the How to use guide from the sidebar and goes back to Configuration', () => {
+        render(<App />);
+        fireEvent.click(screen.getByRole('button', { name: /How to use/i }));
+        expect(screen.getByRole('heading', { name: /How to use RetireWise/i })).toBeInTheDocument();
+        expect(screen.getByText(/not financial, tax or legal advice/i)).toBeInTheDocument();
+        expect(screen.queryByText(/Defaults are the 2027 federal brackets/i)).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: /Start entering my plan/i }));
+        expect(screen.getByText(/Defaults are the 2027 federal brackets/i)).toBeInTheDocument();
+    });
+
+    it('explains the mortality tables option', () => {
+        render(<App />);
+        expect(screen.getByText(/random age of death/i)).toBeInTheDocument();
+    });
 });

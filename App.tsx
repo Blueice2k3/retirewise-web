@@ -25,7 +25,8 @@ import {
     Upload,
     ChevronRight as ChevronRightIcon,
     AlertTriangle,
-    Trash2
+    Trash2,
+    BookOpen
 } from 'lucide-react';
 import { UserInputs, SimulationSummary, SpendingStrategy, FilingStatus, AssetStrategy, CashFlowEvent, TaxBracket, RothConversionStrategy } from './types';
 import { DEFAULT_INPUTS, DEFAULT_TAX_BRACKETS_SINGLE, DEFAULT_TAX_BRACKETS_MARRIED, DEFAULT_STD_DEDUCTION_SINGLE, DEFAULT_STD_DEDUCTION_MARRIED, TAX_BASE_YEAR, TAX_BASE_YEAR_SOURCE } from './constants';
@@ -35,6 +36,8 @@ import { InputGroup } from './components/InputGroup';
 import { KPICard } from './components/KPICard';
 import { DynamicList } from './components/DynamicList';
 import { PortfolioChart, CashFlowChart } from './components/Charts';
+import { HowToGuide } from './components/HowToGuide';
+import { HoverTip } from './components/HoverTip';
 
 const SectionCard: React.FC<{
     title: string;
@@ -185,7 +188,7 @@ const App: React.FC = () => {
     const [scenarioInputs, setScenarioInputs] = useState<UserInputs>(inputs);
     const [results, setResults] = useState<SimulationSummary | null>(null);
     const [scenarioResults, setScenarioResults] = useState<SimulationSummary | null>(null);
-    const [activeTab, setActiveTab] = useState<'inputs' | 'results'>('inputs');
+    const [activeTab, setActiveTab] = useState<'inputs' | 'results' | 'guide'>('inputs');
     const [isSimulating, setIsSimulating] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [validationError, setValidationError] = useState<string | null>(null);
@@ -482,6 +485,9 @@ const App: React.FC = () => {
                     <button onClick={() => { if (!results) handleRunSimulation(); setActiveTab('results'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'results' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' : 'text-slate-400 hover:bg-slate-800'}`}>
                         <PieChart size={18} /><span className="font-medium">Dashboard</span>
                     </button>
+                    <button onClick={() => { setActiveTab('guide'); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === 'guide' ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/20' : 'text-slate-400 hover:bg-slate-800'}`}>
+                        <BookOpen size={18} /><span className="font-medium">How to use</span>
+                    </button>
 
                     <div className="mt-8 pt-6 border-t border-slate-800">
                         <div className="flex items-center justify-between px-2 mb-4 text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -579,8 +585,9 @@ const App: React.FC = () => {
                                             className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                                         />
                                         <label htmlFor="enableMortality" className="text-sm font-medium text-gray-900 dark:text-slate-200 cursor-pointer flex items-center gap-1">
-                                            Use Mortality Tables (MC Only) <Info size={14} className="text-slate-400" />
+                                            Use Mortality Tables (MC Only)
                                         </label>
+                                        <HoverTip text="With Monte Carlo on, each trial draws a random age of death for you (and your spouse) from actuarial tables, so plans end at different ages. When off, every trial runs to the life expectancy you entered." />
                                     </div>
                                 </div>
                             </SectionCard>
@@ -874,6 +881,8 @@ const App: React.FC = () => {
                     </div>
                 )}
 
+                {activeTab === 'guide' && <HowToGuide onStart={() => setActiveTab('inputs')} />}
+
                 {activeTab === 'results' && isSimulating && <ResultsSkeleton />}
 
                 {activeTab === 'results' && results && !isSimulating && (
@@ -952,7 +961,7 @@ const App: React.FC = () => {
                                             <th className="px-4 py-3 text-right font-semibold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/50 font-bold group">
                                                 <div className="flex items-center justify-end gap-1">
                                                     Saved / Reinvested
-                                                    <Info size={12} className="text-slate-400" />
+                                                    <HoverTip size={12} placement="below" align="right" text="Money left over that year after spending, taxes and IRMAA, from income plus withdrawals. It goes back into your portfolio." />
                                                 </div>
                                             </th>
                                             <th className="px-4 py-3 text-right font-semibold text-slate-600 dark:text-slate-400">Ending Balance</th>
