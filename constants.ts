@@ -28,8 +28,14 @@ export const MORTALITY_TABLE: Record<number, number> = {
   98: 0.327, 99: 0.351, 100: 0.375, 105: 0.500, 110: 1.00
 };
 
-// Default Tax Constants (2026 tax year, IRS Rev. Proc. 2025-32).
-// Every dollar figure in this file uses 2026 as the base year and is inflated from there.
+// Default Tax Constants. TAX_BASE_YEAR is the tax year every dollar figure in
+// this file is set for (IRS Rev. Proc. 2025-32 for 2026); the engine inflates
+// them from there. Update TAX_BASE_YEAR and TAX_BASE_YEAR_SOURCE whenever these
+// figures are refreshed: the app's bracket note reads them.
+export const TAX_BASE_YEAR = 2026;
+export const TAX_BASE_YEAR_SOURCE = 'IRS Rev. Proc. 2025-32';
+
+// Ordinary income brackets for TAX_BASE_YEAR (2026)
 export const DEFAULT_TAX_BRACKETS_SINGLE = [
   { floor: 0, rate: 0.10 },
   { floor: 12400, rate: 0.12 },

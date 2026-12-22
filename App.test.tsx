@@ -29,6 +29,11 @@ describe('App Component', () => {
         expect(screen.getAllByText(/RetireWise/i)[0]).toBeInTheDocument();
     });
 
+    it('notes which tax year the default brackets are for', () => {
+        render(<App />);
+        expect(screen.getByText(/Defaults are the 2026 federal brackets/i)).toBeInTheDocument();
+    });
+
     it('renders configuration inputs', () => {
         render(<App />);
         expect(screen.getByText(/Personal Details/i)).toBeInTheDocument();

@@ -27,7 +27,7 @@ import {
     AlertTriangle
 } from 'lucide-react';
 import { UserInputs, SimulationSummary, SpendingStrategy, FilingStatus, AssetStrategy, CashFlowEvent, TaxBracket, RothConversionStrategy } from './types';
-import { DEFAULT_INPUTS, DEFAULT_TAX_BRACKETS_SINGLE, DEFAULT_TAX_BRACKETS_MARRIED, DEFAULT_STD_DEDUCTION_SINGLE, DEFAULT_STD_DEDUCTION_MARRIED } from './constants';
+import { DEFAULT_INPUTS, DEFAULT_TAX_BRACKETS_SINGLE, DEFAULT_TAX_BRACKETS_MARRIED, DEFAULT_STD_DEDUCTION_SINGLE, DEFAULT_STD_DEDUCTION_MARRIED, TAX_BASE_YEAR, TAX_BASE_YEAR_SOURCE } from './constants';
 import { validateInputs, formatCurrency } from './utils';
 import { runSimulation } from './services/engine';
 import { InputGroup } from './components/InputGroup';
@@ -814,7 +814,10 @@ const App: React.FC = () => {
                                             </div>
                                         </div>
                                         <div className="lg:col-span-2">
-                                            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase block mb-2">Ordinary Income Brackets</label>
+                                            <label className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase block mb-1">Ordinary Income Brackets</label>
+                                            <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
+                                                Defaults are the {TAX_BASE_YEAR} federal brackets ({TAX_BASE_YEAR_SOURCE}). The simulation raises them with inflation each year after {TAX_BASE_YEAR}.
+                                            </p>
                                             <div className={responsiveGridClass}>
                                                 <div className="p-4 bg-slate-50 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700">
                                                     <h5 className="font-bold text-xs text-slate-400 dark:text-slate-500 uppercase mb-2">Base Case</h5>
