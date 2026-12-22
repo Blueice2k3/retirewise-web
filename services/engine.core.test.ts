@@ -125,7 +125,8 @@ describe('Engine Logic', () => {
             // Bracket 10% up to 11600: 1160 * 0.10 = 1160
             // Bracket 12% from 11600 to 47150: (35400 - 11600) * 0.12 = 23800 * 0.12 = 2856
             // Total: 1160 + 2856 = 4016
-            expect(tax).toBeCloseTo(3820, 0);
+            // 2027: 50000 - 16600 = 33400 taxable; 12800 * 10% + 20600 * 12% = 3752
+            expect(tax).toBeCloseTo(3752, 0);
         });
     });
 
@@ -237,7 +238,9 @@ describe('Engine Logic', () => {
             // The previous simple test confirmed the bracket logic.
             // We can just verify it's greater than without NIIT.
 
-            expect(tax).toBeGreaterThan(60000);
+            // 2027 figures: ordinary tax on 233,400 = 50,381; LTCG 50,000 at 15% = 7,500;
+            // NIIT = 3.8% x 50,000 = 1,900. Total 59,781.
+            expect(tax).toBeCloseTo(59781, 0);
         });
     });
 

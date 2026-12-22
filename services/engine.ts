@@ -95,7 +95,7 @@ function getRmdDivisor(age: number): number {
 }
 
 // Converts married-filing-jointly brackets to a single filer's. The default
-// 2026 table maps exactly; custom brackets are halved (exact for every 2026
+// table maps exactly; custom brackets are halved (exact for every current
 // bracket except the 37% floor).
 export function toSingleBrackets(brackets: TaxBracket[]): TaxBracket[] {
   const isDefaultMarried = brackets.length === DEFAULT_TAX_BRACKETS_MARRIED.length &&

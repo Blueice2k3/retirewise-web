@@ -6,7 +6,9 @@ import {
 import { FilingStatus, RothConversionStrategy } from '../types';
 import {
   DEFAULT_INPUTS, DEFAULT_TAX_BRACKETS_MARRIED, DEFAULT_TAX_BRACKETS_SINGLE,
-  DEFAULT_STD_DEDUCTION_MARRIED, LTCG_0_LIMIT_MARRIED, LTCG_15_LIMIT_MARRIED
+  DEFAULT_STD_DEDUCTION_MARRIED, LTCG_0_LIMIT_MARRIED, LTCG_15_LIMIT_MARRIED,
+  LIMIT_402G, LIMIT_402G_CATCHUP_60_63, LIMIT_IRA, LIMIT_IRA_CATCHUP_50,
+  TAX_BASE_YEAR, DEFAULT_STD_DEDUCTION_SINGLE
 } from '../constants';
 
 const BASE = { ...DEFAULT_INPUTS, enableMonteCarlo: false };
@@ -89,8 +91,8 @@ describe('Fix 4: taxes on Social Security', () => {
 
 describe('Fix 5: one contribution cap for pre-tax + Roth', () => {
   it('caps the combined amount, keeping room for a 457(b) and an IRA', () => {
-    expect(contributionCap(45, 1)).toBe(24500 * 2 + 7500);
-    expect(contributionCap(61, 1)).toBe((24500 + 11250) * 2 + 7500 + 1100);
+    expect(contributionCap(45, 1)).toBe(LIMIT_402G * 2 + LIMIT_IRA);
+    expect(contributionCap(61, 1)).toBe((LIMIT_402G + LIMIT_402G_CATCHUP_60_63) * 2 + LIMIT_IRA + LIMIT_IRA_CATCHUP_50);
   });
   it('scales pre-tax and Roth together when the cap is exceeded', () => {
     const res = runSimulation({ ...BASE, savingPreTax: 100000, savingRoth: 100000, salaryGrowth: 0, savingTaxable: 0, savingMatch: 0 });
@@ -114,5 +116,23 @@ describe('Fix 9: withdrawal solver', () => {
   it('settles every year of the base case', () => {
     const res = runSimulation(BASE);
     expect(res.baseCase.filter(r => r.solverWarning).length).toBe(0);
+  });
+});
+
+describe('Base tax year figures (2027, IRS Rev. Proc. 2026-35 and Notice 2026-66)', () => {
+  it('is set to 2027', () => {
+    expect(TAX_BASE_YEAR).toBe(2027);
+  });
+  it('uses the 2027 brackets and standard deductions', () => {
+    expect(DEFAULT_TAX_BRACKETS_MARRIED.map(b => b.floor)).toEqual([0, 25600, 104050, 218250, 416650, 529100, 793650]);
+    expect(DEFAULT_TAX_BRACKETS_SINGLE.map(b => b.floor)).toEqual([0, 12800, 52025, 109125, 208325, 264550, 661375]);
+    expect(DEFAULT_STD_DEDUCTION_MARRIED).toBe(33200);
+    expect(DEFAULT_STD_DEDUCTION_SINGLE).toBe(16600);
+  });
+  it('uses the 2027 capital gains limits and contribution limits', () => {
+    expect(LTCG_0_LIMIT_MARRIED).toBe(102100);
+    expect(LTCG_15_LIMIT_MARRIED).toBe(633600);
+    expect(LIMIT_402G).toBe(25500);
+    expect(LIMIT_IRA).toBe(7500);
   });
 });

@@ -31,7 +31,7 @@ describe('App Component', () => {
 
     it('notes which tax year the default brackets are for', () => {
         render(<App />);
-        expect(screen.getByText(/Defaults are the 2026 federal brackets/i)).toBeInTheDocument();
+        expect(screen.getByText(/Defaults are the 2027 federal brackets/i)).toBeInTheDocument();
     });
 
     it('renders configuration inputs', () => {

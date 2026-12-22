@@ -29,78 +29,78 @@ export const MORTALITY_TABLE: Record<number, number> = {
 };
 
 // Default Tax Constants. TAX_BASE_YEAR is the tax year every dollar figure in
-// this file is set for (IRS Rev. Proc. 2025-32 for 2026); the engine inflates
+// this file is set for (IRS Rev. Proc. 2026-35 for 2027); the engine inflates
 // them from there. Update TAX_BASE_YEAR and TAX_BASE_YEAR_SOURCE whenever these
 // figures are refreshed: the app's bracket note reads them.
-export const TAX_BASE_YEAR = 2026;
-export const TAX_BASE_YEAR_SOURCE = 'IRS Rev. Proc. 2025-32';
+export const TAX_BASE_YEAR = 2027;
+export const TAX_BASE_YEAR_SOURCE = 'IRS Rev. Proc. 2026-35';
 
-// Ordinary income brackets for TAX_BASE_YEAR (2026)
+// Ordinary income brackets for TAX_BASE_YEAR (2027)
 export const DEFAULT_TAX_BRACKETS_SINGLE = [
   { floor: 0, rate: 0.10 },
-  { floor: 12400, rate: 0.12 },
-  { floor: 50400, rate: 0.22 },
-  { floor: 105700, rate: 0.24 },
-  { floor: 201775, rate: 0.32 },
-  { floor: 256225, rate: 0.35 },
-  { floor: 640600, rate: 0.37 }
+  { floor: 12800, rate: 0.12 },
+  { floor: 52025, rate: 0.22 },
+  { floor: 109125, rate: 0.24 },
+  { floor: 208325, rate: 0.32 },
+  { floor: 264550, rate: 0.35 },
+  { floor: 661375, rate: 0.37 }
 ];
 
 export const DEFAULT_TAX_BRACKETS_MARRIED = [
   { floor: 0, rate: 0.10 },
-  { floor: 24800, rate: 0.12 },
-  { floor: 100800, rate: 0.22 },
-  { floor: 211400, rate: 0.24 },
-  { floor: 403550, rate: 0.32 },
-  { floor: 512450, rate: 0.35 },
-  { floor: 768700, rate: 0.37 }
+  { floor: 25600, rate: 0.12 },
+  { floor: 104050, rate: 0.22 },
+  { floor: 218250, rate: 0.24 },
+  { floor: 416650, rate: 0.32 },
+  { floor: 529100, rate: 0.35 },
+  { floor: 793650, rate: 0.37 }
 ];
 
-export const DEFAULT_STD_DEDUCTION_SINGLE = 16100;
-export const DEFAULT_STD_DEDUCTION_MARRIED = 32200;
-export const STD_DEDUCTION_CATCHUP_SINGLE = 2050; // Age 65+ (2026)
-export const STD_DEDUCTION_CATCHUP_MARRIED = 1650; // Age 65+ (per person, 2026)
+export const DEFAULT_STD_DEDUCTION_SINGLE = 16600;
+export const DEFAULT_STD_DEDUCTION_MARRIED = 33200;
+export const STD_DEDUCTION_CATCHUP_SINGLE = 2100; // Age 65+ (2027)
+export const STD_DEDUCTION_CATCHUP_MARRIED = 1700; // Age 65+ (per person, 2027)
 
 export const RMD_START_AGE = 73;
 
-// 2026 Capital Gains Brackets (taxable income ceilings; inflated in the sim)
-export const LTCG_0_LIMIT_SINGLE = 49450;
-export const LTCG_0_LIMIT_MARRIED = 98900;
-export const LTCG_15_LIMIT_SINGLE = 545500;
-export const LTCG_15_LIMIT_MARRIED = 613700;
+// 2027 Capital Gains Brackets (taxable income ceilings; inflated in the sim)
+export const LTCG_0_LIMIT_SINGLE = 51050;
+export const LTCG_0_LIMIT_MARRIED = 102100;
+export const LTCG_15_LIMIT_SINGLE = 563200;
+export const LTCG_15_LIMIT_MARRIED = 633600;
 
-// IRMAA (2026). Surcharge = annual Part B + Part D adjustment PER PERSON on
-// Medicare. Each enrolled spouse pays it, so do NOT double these for couples;
-// only the MAGI thresholds differ by filing status.
-// Part B adjustments: $81.20 / $202.90 / $324.60 / $446.30 / $487.00 per month;
-// Part D: $14.50 / $37.50 / $60.40 / $83.30 / $91.00 per month (SSA POMS HI 01101.020).
+// IRMAA (2027, CMS 2027 Medicare Parts A & B premiums fact sheet). Surcharge =
+// annual Part B + Part D adjustment PER PERSON on Medicare. Each enrolled spouse
+// pays it, so do NOT double these for couples; only the MAGI thresholds differ.
+// Part B adjustments: $83.70 / $209.40 / $335.00 / $460.60 / $502.40 per month;
+// Part D: $15.40 / $39.70 / $64.00 / $88.30 / $96.40 per month.
 export const IRMAA_BRACKETS_SINGLE = [
-  { threshold: 109000, surcharge: 0 },
-  { threshold: 137000, surcharge: 1148.40 }, // Tier 1
-  { threshold: 171000, surcharge: 2884.80 }, // Tier 2
-  { threshold: 205000, surcharge: 4620.00 }, // Tier 3
-  { threshold: 500000, surcharge: 6355.20 }, // Tier 4
-  { threshold: Infinity, surcharge: 6936.00 } // Tier 5
+  { threshold: 112000, surcharge: 0 },
+  { threshold: 141000, surcharge: 1189.20 }, // Tier 1
+  { threshold: 177000, surcharge: 2989.20 }, // Tier 2
+  { threshold: 212000, surcharge: 4788.00 }, // Tier 3
+  { threshold: 500000, surcharge: 6586.80 }, // Tier 4
+  { threshold: Infinity, surcharge: 7185.60 } // Tier 5
 ];
 
 export const IRMAA_BRACKETS_MARRIED = [
-  { threshold: 218000, surcharge: 0 },
-  { threshold: 274000, surcharge: 1148.40 },
-  { threshold: 342000, surcharge: 2884.80 },
-  { threshold: 410000, surcharge: 4620.00 },
-  { threshold: 750000, surcharge: 6355.20 },
-  { threshold: Infinity, surcharge: 6936.00 }
+  { threshold: 224000, surcharge: 0 },
+  { threshold: 282000, surcharge: 1189.20 },
+  { threshold: 354000, surcharge: 2989.20 },
+  { threshold: 424000, surcharge: 4788.00 },
+  { threshold: 750000, surcharge: 6586.80 },
+  { threshold: Infinity, surcharge: 7185.60 }
 ];
 
-// Social Security wage base (2026), used for FICA
-export const SS_WAGE_BASE = 184500;
+// Social Security wage base (2027, SSA), used for FICA
+export const SS_WAGE_BASE = 192300;
 
-// Employee contribution limits (2026). The engine lets one person's pre-tax +
+// Employee contribution limits (2027, IRS Notice 2026-66). The engine lets one person's pre-tax +
 // Roth deferrals share a single cap of two plans (e.g. 401k/403b + 457(b)) plus
 // an IRA, with age-based catch-ups.
-export const LIMIT_402G = 24500;
-export const LIMIT_402G_CATCHUP_50 = 8000;
-export const LIMIT_402G_CATCHUP_60_63 = 11250;
+export const LIMIT_402G = 25500;
+export const LIMIT_402G_CATCHUP_50 = 8500;
+export const LIMIT_402G_CATCHUP_60_63 = 11750;
 export const LIMIT_IRA = 7500;
 export const LIMIT_IRA_CATCHUP_50 = 1100;
 
@@ -146,7 +146,7 @@ export const DEFAULT_INPUTS: UserInputs = {
   cashReserveYears: 2,
 
   // Savings (Primary)
-  savingPreTax: 24500,
+  savingPreTax: 25500,
   savingMatch: 6000, // Employer Match
   savingRoth: 7500,
   savingTaxable: 0,

@@ -17,7 +17,7 @@ A comprehensive Monte Carlo retirement planning simulator built with React + Typ
 
 ## Engine notes
 
-- Tax figures (brackets, standard deduction, capital gains, IRMAA, contribution limits, Social Security wage base) use **2026** as the base year and inflate from there. They live in `constants.ts`.
+- Tax figures (brackets, standard deduction, capital gains, IRMAA, contribution limits, Social Security wage base) use **2027** as the base year and inflate from there. They live in `constants.ts`.
 - After the first death of a married couple, the survivor files Single (single brackets, deduction and capital gains limits), keeps the larger Social Security benefit, and spends the **Survivor Spending %** of joint expenses.
 - IRMAA is charged per person on Medicare, using two-year-old MAGI that includes pre-tax withdrawals and RMDs.
 - The state tax is a flat rate on income other than Social Security (North Carolina and most states don't tax it).
