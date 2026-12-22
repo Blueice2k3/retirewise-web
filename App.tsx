@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { UserInputs, SimulationSummary, SpendingStrategy, FilingStatus, AssetStrategy, CashFlowEvent, TaxBracket, RothConversionStrategy } from './types';
 import { DEFAULT_INPUTS, DEFAULT_TAX_BRACKETS_SINGLE, DEFAULT_TAX_BRACKETS_MARRIED, DEFAULT_STD_DEDUCTION_SINGLE, DEFAULT_STD_DEDUCTION_MARRIED, TAX_BASE_YEAR, TAX_BASE_YEAR_SOURCE } from './constants';
-import { validateInputs, formatCurrency } from './utils';
+import { validateInputs, formatCurrency, upgradeTaxDefaults } from './utils';
 import { runSimulation } from './services/engine';
 import { InputGroup } from './components/InputGroup';
 import { KPICard } from './components/KPICard';
@@ -169,7 +169,7 @@ const App: React.FC = () => {
             if (saved) {
                 const parsed = JSON.parse(saved);
                 // Safely merge saved inputs with potentially new keys from defaults
-                return { ...DEFAULT_INPUTS, ...parsed, events: parsed.events || [] };
+                return upgradeTaxDefaults({ ...DEFAULT_INPUTS, ...parsed, events: parsed.events || [] });
             }
         } catch (e) { console.error(e); }
         return DEFAULT_INPUTS;
@@ -351,11 +351,11 @@ const App: React.FC = () => {
 
                 // Merge with defaults to ensure completeness if file is from older version
                 // We ensure arrays like events are arrays
-                const newInputs: UserInputs = {
+                const newInputs: UserInputs = upgradeTaxDefaults({
                     ...DEFAULT_INPUTS,
                     ...parsed,
                     events: Array.isArray(parsed.events) ? parsed.events : []
-                };
+                });
 
                 setInputs(newInputs);
                 setScenarioInputs(newInputs); // Reset comparison state on import

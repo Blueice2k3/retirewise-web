@@ -56,6 +56,17 @@ export const DEFAULT_TAX_BRACKETS_MARRIED = [
   { floor: 793650, rate: 0.37 }
 ];
 
+// Earlier default tables. Saved inputs that still match one of these exactly
+// are moved to the current defaults on load (see upgradeTaxDefaults in utils.ts),
+// so a browser that saved the old defaults doesn't keep stale brackets.
+export const PREVIOUS_TAX_DEFAULTS = [
+  {
+    year: 2026,
+    single: { brackets: [0, 12400, 50400, 105700, 201775, 256225, 640600], standardDeduction: 16100 },
+    married: { brackets: [0, 24800, 100800, 211400, 403550, 512450, 768700], standardDeduction: 32200 }
+  }
+];
+
 export const DEFAULT_STD_DEDUCTION_SINGLE = 16600;
 export const DEFAULT_STD_DEDUCTION_MARRIED = 33200;
 export const STD_DEDUCTION_CATCHUP_SINGLE = 2100; // Age 65+ (2027)

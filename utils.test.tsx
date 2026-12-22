@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { validateInputs, formatCurrency } from './utils';
-import { DEFAULT_INPUTS } from './constants';
+import { validateInputs, formatCurrency, upgradeTaxDefaults } from './utils';
+import { DEFAULT_INPUTS, DEFAULT_TAX_BRACKETS_MARRIED, DEFAULT_STD_DEDUCTION_MARRIED, PREVIOUS_TAX_DEFAULTS } from './constants';
 import { UserInputs } from './types';
 
 describe('Validation Logic', () => {
@@ -62,5 +62,28 @@ describe('formatCurrency', () => {
 
     it('shows $0 for values that are not finite', () => {
         expect(formatCurrency(NaN)).toBe('$0');
+    });
+});
+
+describe('upgradeTaxDefaults', () => {
+    const old2026 = PREVIOUS_TAX_DEFAULTS[0].married;
+    const rates = [0.10, 0.12, 0.22, 0.24, 0.32, 0.35, 0.37];
+    const saved2026 = {
+        ...DEFAULT_INPUTS,
+        federalTaxBrackets: old2026.brackets.map((floor, i) => ({ floor, rate: rates[i] })),
+        standardDeduction: old2026.standardDeduction
+    };
+
+    it('moves untouched 2026 defaults to the current defaults', () => {
+        const upgraded = upgradeTaxDefaults(saved2026);
+        expect(upgraded.federalTaxBrackets).toEqual(DEFAULT_TAX_BRACKETS_MARRIED);
+        expect(upgraded.standardDeduction).toBe(DEFAULT_STD_DEDUCTION_MARRIED);
+    });
+
+    it('leaves brackets the user edited alone', () => {
+        const edited = { ...saved2026, federalTaxBrackets: saved2026.federalTaxBrackets.map((b, i) => i === 2 ? { ...b, floor: 99999 } : b), standardDeduction: 30000 };
+        const result = upgradeTaxDefaults(edited);
+        expect(result.federalTaxBrackets[2].floor).toBe(99999);
+        expect(result.standardDeduction).toBe(30000);
     });
 });
